@@ -8,7 +8,9 @@ Strategy: group queries by source and run one Dijkstra per distinct
 source, stopping as soon as every target of that source is settled.
 Adjacency is stored in flat lists and input is parsed from raw bytes
 with map(int, ...) so parsing stays cheap on 60k edges / 50k queries.
-Zero-weight edges are handled naturally by Dijkstra.
+Zero-weight edges are handled naturally by Dijkstra. Self-queries
+answer 0 without touching the heap, and self-loop edges are dropped
+at parse time because they can never shorten a path.
 """
 
 import heapq
@@ -38,7 +40,11 @@ def solve(data):
             continue
         by_source.setdefault(s, []).append(qi)
     ans = [0] * q
+    if not by_source:
+        return ("\n".join(map(str, ans)) + "\n").encode()
     INF = float("inf")
+    heappop = heapq.heappop
+    heappush = heapq.heappush
     for s, qidx in by_source.items():
         targets = {}
         for qi in qidx:
@@ -49,7 +55,7 @@ def solve(data):
         heap = [(0, s)]
         settled = bytearray(n)
         while heap and remaining:
-            du, u = heapq.heappop(heap)
+            du, u = heappop(heap)
             if settled[u]:
                 continue
             settled[u] = 1
@@ -64,7 +70,7 @@ def solve(data):
                     nd = du + w
                     if nd < dist[v]:
                         dist[v] = nd
-                        heapq.heappush(heap, (nd, v))
+                        heappush(heap, (nd, v))
         for t, qis in targets.items():
             for qi in qis:
                 ans[qi] = -1
